@@ -544,7 +544,7 @@
 <a href=#544 id=544 data-nosnippet>544</a>
 <a href=#545 id=545 data-nosnippet>545</a><span class="attr">#[cfg(test)]
 <a href=#546 id=546 data-nosnippet>546</a></span><span class="kw">mod </span>tests {
-<a href=#547 id=547 data-nosnippet>547</a>    <span class="kw">use </span>std::time::{Duration, Instant};
+<a href=#547 id=547 data-nosnippet>547</a>    <span class="kw">use </span>std::time::Duration;
 <a href=#548 id=548 data-nosnippet>548</a>
 <a href=#549 id=549 data-nosnippet>549</a>    <span class="kw">use </span>proptest::prelude::<span class="kw-2">*</span>;
 <a href=#550 id=550 data-nosnippet>550</a>    <span class="kw">use </span>uuid::Uuid;
@@ -874,60 +874,118 @@
 <a href=#874 id=874 data-nosnippet>874</a>        );
 <a href=#875 id=875 data-nosnippet>875</a>    }
 <a href=#876 id=876 data-nosnippet>876</a>
-<a href=#877 id=877 data-nosnippet>877</a>    <span class="doccomment">/// A message at the composer's own length cap (`maxMessageChars`), styled
-<a href=#878 id=878 data-nosnippet>878</a>    /// on every keystroke. The bound is the interactive one — a keystroke must
-<a href=#879 id=879 data-nosnippet>879</a>    /// not cost a frame — and is measured on a DEBUG build, where the shared
-<a href=#880 id=880 data-nosnippet>880</a>    /// comrak parse dominates (the walk over its AST adds roughly a sixth on
-<a href=#881 id=881 data-nosnippet>881</a>    /// top of what [`crate::parse`] already costs on the same input).
-<a href=#882 id=882 data-nosnippet>882</a>    ///
-<a href=#883 id=883 data-nosnippet>883</a>    /// Best-of-N, not mean: the suite runs its tests in parallel, so any one
-<a href=#884 id=884 data-nosnippet>884</a>    /// sample can be a scheduler artefact. What the bound is about is whether
-<a href=#885 id=885 data-nosnippet>885</a>    /// the work fits in a keystroke, not how a loaded machine schedules it.
-<a href=#886 id=886 data-nosnippet>886</a>    </span><span class="attr">#[test]
-<a href=#887 id=887 data-nosnippet>887</a>    </span><span class="kw">fn </span>a_full_length_message_highlights_within_a_frame_budget() {
-<a href=#888 id=888 data-nosnippet>888</a>        <span class="kw">let </span>paragraph = <span class="string">"Some **bold** text with `code`, a [link](https://example.com), \
-<a href=#889 id=889 data-nosnippet>889</a>                         ||a spoiler|| and ~~a retraction~~. "</span>;
-<a href=#890 id=890 data-nosnippet>890</a>        <span class="kw">let </span><span class="kw-2">mut </span>source = String::new();
-<a href=#891 id=891 data-nosnippet>891</a>        <span class="kw">while </span>source.chars().count() &lt; <span class="number">4_000 </span>{
-<a href=#892 id=892 data-nosnippet>892</a>            source.push_str(paragraph);
-<a href=#893 id=893 data-nosnippet>893</a>        }
-<a href=#894 id=894 data-nosnippet>894</a>        source.truncate(
-<a href=#895 id=895 data-nosnippet>895</a>            source
-<a href=#896 id=896 data-nosnippet>896</a>                .char_indices()
-<a href=#897 id=897 data-nosnippet>897</a>                .nth(<span class="number">4_000</span>)
-<a href=#898 id=898 data-nosnippet>898</a>                .map_or(source.len(), |(byte, <span class="kw">_</span>)| byte),
-<a href=#899 id=899 data-nosnippet>899</a>        );
-<a href=#900 id=900 data-nosnippet>900</a>
-<a href=#901 id=901 data-nosnippet>901</a>        <span class="kw">let </span>best = (<span class="number">0</span>..<span class="number">25</span>)
-<a href=#902 id=902 data-nosnippet>902</a>            .map(|<span class="kw">_</span>| {
-<a href=#903 id=903 data-nosnippet>903</a>                <span class="kw">let </span>start = Instant::now();
-<a href=#904 id=904 data-nosnippet>904</a>                <span class="kw">let </span>runs = highlight(<span class="kw-2">&amp;</span>source);
-<a href=#905 id=905 data-nosnippet>905</a>                <span class="macro">assert!</span>(!runs.is_empty());
-<a href=#906 id=906 data-nosnippet>906</a>                start.elapsed()
-<a href=#907 id=907 data-nosnippet>907</a>            })
-<a href=#908 id=908 data-nosnippet>908</a>            .min()
-<a href=#909 id=909 data-nosnippet>909</a>            .expect(<span class="string">"at least one sample"</span>);
-<a href=#910 id=910 data-nosnippet>910</a>        <span class="macro">assert!</span>(
-<a href=#911 id=911 data-nosnippet>911</a>            best &lt; Duration::from_millis(<span class="number">2</span>),
-<a href=#912 id=912 data-nosnippet>912</a>            <span class="string">"4000-char highlight took {best:?}, over the 2ms keystroke budget"
-<a href=#913 id=913 data-nosnippet>913</a>        </span>);
-<a href=#914 id=914 data-nosnippet>914</a>    }
+<a href=#877 id=877 data-nosnippet>877</a>    <span class="doccomment">/// 4000 chars (the composer's `maxMessageChars` cap) of every construct
+<a href=#878 id=878 data-nosnippet>878</a>    /// the painter marks: inline spans, and the line-scanning block paths
+<a href=#879 id=879 data-nosnippet>879</a>    /// (headings, subtext, multi-line quotes, nested and ordered lists,
+<a href=#880 id=880 data-nosnippet>880</a>    /// fences).
+<a href=#881 id=881 data-nosnippet>881</a>    </span><span class="kw">fn </span>full_length_message() -&gt; String {
+<a href=#882 id=882 data-nosnippet>882</a>        <span class="kw">let </span>section = <span class="string">"## A heading\n\
+<a href=#883 id=883 data-nosnippet>883</a>                       -# small print\n\n\
+<a href=#884 id=884 data-nosnippet>884</a>                       Some **bold** text with `code`, a [link](https://example.com), \
+<a href=#885 id=885 data-nosnippet>885</a>                       ||a spoiler|| and ~~a retraction~~.\n\n\
+<a href=#886 id=886 data-nosnippet>886</a>                       &gt; a **quoted** line\n\
+<a href=#887 id=887 data-nosnippet>887</a>                       &gt; its `continuation`\n\
+<a href=#888 id=888 data-nosnippet>888</a>                       &gt; and a [third](https://example.com)\n\n\
+<a href=#889 id=889 data-nosnippet>889</a>                       - a bullet\n  - a nested ||bullet||\n\
+<a href=#890 id=890 data-nosnippet>890</a>                       1. an ordinal\n2. another\n\n\
+<a href=#891 id=891 data-nosnippet>891</a>                       ```rust\nfn main() {}\n```\n\n"</span>;
+<a href=#892 id=892 data-nosnippet>892</a>        <span class="kw">let </span><span class="kw-2">mut </span>source = String::new();
+<a href=#893 id=893 data-nosnippet>893</a>        <span class="kw">while </span>source.chars().count() &lt; <span class="number">4_000 </span>{
+<a href=#894 id=894 data-nosnippet>894</a>            source.push_str(section);
+<a href=#895 id=895 data-nosnippet>895</a>        }
+<a href=#896 id=896 data-nosnippet>896</a>        source.truncate(
+<a href=#897 id=897 data-nosnippet>897</a>            source
+<a href=#898 id=898 data-nosnippet>898</a>                .char_indices()
+<a href=#899 id=899 data-nosnippet>899</a>                .nth(<span class="number">4_000</span>)
+<a href=#900 id=900 data-nosnippet>900</a>                .map_or(source.len(), |(byte, <span class="kw">_</span>)| byte),
+<a href=#901 id=901 data-nosnippet>901</a>        );
+<a href=#902 id=902 data-nosnippet>902</a>        source
+<a href=#903 id=903 data-nosnippet>903</a>    }
+<a href=#904 id=904 data-nosnippet>904</a>
+<a href=#905 id=905 data-nosnippet>905</a>    <span class="doccomment">/// One frame on a 120 Hz (ProMotion) display. The client sets no frame
+<a href=#906 id=906 data-nosnippet>906</a>    /// rate — Flutter paints at the display's refresh, so a faster panel has a
+<a href=#907 id=907 data-nosnippet>907</a>    /// shorter frame. `highlight` runs synchronously on the UI isolate (an FRB
+<a href=#908 id=908 data-nosnippet>908</a>    /// sync call from the composer's `buildTextSpan`), inside the build phase
+<a href=#909 id=909 data-nosnippet>909</a>    /// of the frame that shows the keystroke.
+<a href=#910 id=910 data-nosnippet>910</a>    </span><span class="kw">const </span>FRAME_AT_120_HZ: Duration = Duration::from_nanos(<span class="number">1_000_000_000 </span>/ <span class="number">120</span>);
+<a href=#911 id=911 data-nosnippet>911</a>
+<a href=#912 id=912 data-nosnippet>912</a>    <span class="doccomment">/// Samples per timing: best-of-N, so a sample that lost its cache or core
+<a href=#913 id=913 data-nosnippet>913</a>    /// to a sibling test drops out.
+<a href=#914 id=914 data-nosnippet>914</a>    </span><span class="kw">const </span>SAMPLES: usize = <span class="number">25</span>;
 <a href=#915 id=915 data-nosnippet>915</a>
-<a href=#916 id=916 data-nosnippet>916</a>    <span class="macro">proptest!</span> {
-<a href=#917 id=917 data-nosnippet>917</a>        <span class="doccomment">/// Runs are ordered, non-overlapping, non-empty and inside the text —
-<a href=#918 id=918 data-nosnippet>918</a>        /// the contract the composer's span builder indexes against, held for
-<a href=#919 id=919 data-nosnippet>919</a>        /// arbitrary (i.e. mostly malformed) input.
-<a href=#920 id=920 data-nosnippet>920</a>        </span><span class="attr">#[test]
-<a href=#921 id=921 data-nosnippet>921</a>        </span><span class="kw">fn </span>runs_are_well_formed_for_any_input(source <span class="kw">in </span><span class="string">".*"</span>) {
-<a href=#922 id=922 data-nosnippet>922</a>            <span class="kw">let </span>units = source.encode_utf16().count() <span class="kw">as </span>u32;
-<a href=#923 id=923 data-nosnippet>923</a>            <span class="kw">let </span><span class="kw-2">mut </span>previous = <span class="number">0</span>;
-<a href=#924 id=924 data-nosnippet>924</a>            <span class="kw">for </span>run <span class="kw">in </span>highlight(<span class="kw-2">&amp;</span>source) {
-<a href=#925 id=925 data-nosnippet>925</a>                <span class="macro">prop_assert!</span>(run.start &lt; run.end);
-<a href=#926 id=926 data-nosnippet>926</a>                <span class="macro">prop_assert!</span>(run.start &gt;= previous);
-<a href=#927 id=927 data-nosnippet>927</a>                <span class="macro">prop_assert!</span>(run.end &lt;= units);
-<a href=#928 id=928 data-nosnippet>928</a>                previous = run.end;
-<a href=#929 id=929 data-nosnippet>929</a>            }
-<a href=#930 id=930 data-nosnippet>930</a>        }
-<a href=#931 id=931 data-nosnippet>931</a>    }
-<a href=#932 id=932 data-nosnippet>932</a>}
+<a href=#916 id=916 data-nosnippet>916</a>    <span class="doccomment">/// Thread CPU time of one call to `f`. CPU time, not wall clock: a
+<a href=#917 id=917 data-nosnippet>917</a>    /// preempted thread accrues none.
+<a href=#918 id=918 data-nosnippet>918</a>    </span><span class="kw">fn </span>cpu_time_of(f: <span class="kw">impl </span>FnOnce()) -&gt; Duration {
+<a href=#919 id=919 data-nosnippet>919</a>        <span class="kw">let </span>start = cpu_time::ThreadTime::now();
+<a href=#920 id=920 data-nosnippet>920</a>        f();
+<a href=#921 id=921 data-nosnippet>921</a>        start.elapsed()
+<a href=#922 id=922 data-nosnippet>922</a>    }
+<a href=#923 id=923 data-nosnippet>923</a>
+<a href=#924 id=924 data-nosnippet>924</a>    <span class="doccomment">/// The comrak parse `highlight` starts with, alone: the floor under any
+<a href=#925 id=925 data-nosnippet>925</a>    /// highlighter built on the shared dialect.
+<a href=#926 id=926 data-nosnippet>926</a>    </span><span class="kw">fn </span>comrak_parse(source: <span class="kw-2">&amp;</span>str) {
+<a href=#927 id=927 data-nosnippet>927</a>        <span class="kw">let </span>arena = Arena::new();
+<a href=#928 id=928 data-nosnippet>928</a>        <span class="kw">let </span>root = parse_document(<span class="kw-2">&amp;</span>arena, source, <span class="kw-2">&amp;</span>options());
+<a href=#929 id=929 data-nosnippet>929</a>        <span class="macro">assert!</span>(root.first_child().is_some());
+<a href=#930 id=930 data-nosnippet>930</a>    }
+<a href=#931 id=931 data-nosnippet>931</a>
+<a href=#932 id=932 data-nosnippet>932</a>    <span class="doccomment">/// `highlight` = comrak parse + a walk painting style words, and the parse
+<a href=#933 id=933 data-nosnippet>933</a>    /// must dominate: the walk costs less than the parse, i.e. highlighting
+<a href=#934 id=934 data-nosnippet>934</a>    /// under two parses (the walk measures about a quarter of one). A ratio of
+<a href=#935 id=935 data-nosnippet>935</a>    /// two timings on one thread, so it holds on any CPU, and a walk gone
+<a href=#936 id=936 data-nosnippet>936</a>    /// superlinear in the message passes it at once.
+<a href=#937 id=937 data-nosnippet>937</a>    </span><span class="attr">#[test]
+<a href=#938 id=938 data-nosnippet>938</a>    </span><span class="kw">fn </span>the_comrak_parse_dominates_highlighting() {
+<a href=#939 id=939 data-nosnippet>939</a>        <span class="kw">let </span>source = full_length_message();
+<a href=#940 id=940 data-nosnippet>940</a>        <span class="comment">// Interleaved so both best-ofs see the same machine state.
+<a href=#941 id=941 data-nosnippet>941</a>        </span><span class="kw">let </span>(<span class="kw-2">mut </span>parse_best, <span class="kw-2">mut </span>highlight_best) = (Duration::MAX, Duration::MAX);
+<a href=#942 id=942 data-nosnippet>942</a>        <span class="kw">for _ in </span><span class="number">0</span>..SAMPLES {
+<a href=#943 id=943 data-nosnippet>943</a>            parse_best = parse_best.min(cpu_time_of(|| comrak_parse(<span class="kw-2">&amp;</span>source)));
+<a href=#944 id=944 data-nosnippet>944</a>            highlight_best = highlight_best.min(cpu_time_of(|| {
+<a href=#945 id=945 data-nosnippet>945</a>                <span class="macro">assert!</span>(!highlight(<span class="kw-2">&amp;</span>source).is_empty());
+<a href=#946 id=946 data-nosnippet>946</a>            }));
+<a href=#947 id=947 data-nosnippet>947</a>        }
+<a href=#948 id=948 data-nosnippet>948</a>        <span class="kw">let </span>ratio = highlight_best.as_secs_f64() / parse_best.as_secs_f64();
+<a href=#949 id=949 data-nosnippet>949</a>        <span class="macro">eprintln!</span>(<span class="string">"highlight {highlight_best:?}, comrak parse {parse_best:?}: {ratio:.3}x"</span>);
+<a href=#950 id=950 data-nosnippet>950</a>        <span class="macro">assert!</span>(
+<a href=#951 id=951 data-nosnippet>951</a>            ratio &lt; <span class="number">2.0</span>,
+<a href=#952 id=952 data-nosnippet>952</a>            <span class="string">"highlight took {highlight_best:?} against a {parse_best:?} comrak parse \
+<a href=#953 id=953 data-nosnippet>953</a>             ({ratio:.2}x): the walk costs more than the parse"
+<a href=#954 id=954 data-nosnippet>954</a>        </span>);
+<a href=#955 id=955 data-nosnippet>955</a>    }
+<a href=#956 id=956 data-nosnippet>956</a>
+<a href=#957 id=957 data-nosnippet>957</a>    <span class="doccomment">/// A message at the composer's length cap (`maxMessageChars`) must
+<a href=#958 id=958 data-nosnippet>958</a>    /// highlight within one frame — a keystroke must not cost a frame. Held on
+<a href=#959 id=959 data-nosnippet>959</a>    /// a DEBUG build, so the release build the client ships clears it by far.
+<a href=#960 id=960 data-nosnippet>960</a>    </span><span class="attr">#[test]
+<a href=#961 id=961 data-nosnippet>961</a>    </span><span class="kw">fn </span>a_full_length_message_highlights_within_one_120_hz_frame() {
+<a href=#962 id=962 data-nosnippet>962</a>        <span class="kw">let </span>source = full_length_message();
+<a href=#963 id=963 data-nosnippet>963</a>        <span class="kw">let </span>best = (<span class="number">0</span>..SAMPLES)
+<a href=#964 id=964 data-nosnippet>964</a>            .map(|<span class="kw">_</span>| cpu_time_of(|| <span class="macro">assert!</span>(!highlight(<span class="kw-2">&amp;</span>source).is_empty())))
+<a href=#965 id=965 data-nosnippet>965</a>            .min()
+<a href=#966 id=966 data-nosnippet>966</a>            .expect(<span class="string">"at least one sample"</span>);
+<a href=#967 id=967 data-nosnippet>967</a>        <span class="macro">eprintln!</span>(<span class="string">"4000-char highlight: {best:?} of CPU"</span>);
+<a href=#968 id=968 data-nosnippet>968</a>        <span class="macro">assert!</span>(
+<a href=#969 id=969 data-nosnippet>969</a>            best &lt; FRAME_AT_120_HZ,
+<a href=#970 id=970 data-nosnippet>970</a>            <span class="string">"4000-char highlight took {best:?} of CPU, over one 120 Hz frame ({FRAME_AT_120_HZ:?})"
+<a href=#971 id=971 data-nosnippet>971</a>        </span>);
+<a href=#972 id=972 data-nosnippet>972</a>    }
+<a href=#973 id=973 data-nosnippet>973</a>
+<a href=#974 id=974 data-nosnippet>974</a>    <span class="macro">proptest!</span> {
+<a href=#975 id=975 data-nosnippet>975</a>        <span class="doccomment">/// Runs are ordered, non-overlapping, non-empty and inside the text —
+<a href=#976 id=976 data-nosnippet>976</a>        /// the contract the composer's span builder indexes against, held for
+<a href=#977 id=977 data-nosnippet>977</a>        /// arbitrary (i.e. mostly malformed) input.
+<a href=#978 id=978 data-nosnippet>978</a>        </span><span class="attr">#[test]
+<a href=#979 id=979 data-nosnippet>979</a>        </span><span class="kw">fn </span>runs_are_well_formed_for_any_input(source <span class="kw">in </span><span class="string">".*"</span>) {
+<a href=#980 id=980 data-nosnippet>980</a>            <span class="kw">let </span>units = source.encode_utf16().count() <span class="kw">as </span>u32;
+<a href=#981 id=981 data-nosnippet>981</a>            <span class="kw">let </span><span class="kw-2">mut </span>previous = <span class="number">0</span>;
+<a href=#982 id=982 data-nosnippet>982</a>            <span class="kw">for </span>run <span class="kw">in </span>highlight(<span class="kw-2">&amp;</span>source) {
+<a href=#983 id=983 data-nosnippet>983</a>                <span class="macro">prop_assert!</span>(run.start &lt; run.end);
+<a href=#984 id=984 data-nosnippet>984</a>                <span class="macro">prop_assert!</span>(run.start &gt;= previous);
+<a href=#985 id=985 data-nosnippet>985</a>                <span class="macro">prop_assert!</span>(run.end &lt;= units);
+<a href=#986 id=986 data-nosnippet>986</a>                previous = run.end;
+<a href=#987 id=987 data-nosnippet>987</a>            }
+<a href=#988 id=988 data-nosnippet>988</a>        }
+<a href=#989 id=989 data-nosnippet>989</a>    }
+<a href=#990 id=990 data-nosnippet>990</a>}
 </code></pre></div></section></main></body></html>
