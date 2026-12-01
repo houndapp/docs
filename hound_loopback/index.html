@@ -3,7 +3,7 @@
 (plain HTTP on <code>127.0.0.1:0</code>), the backend (its own <code>Cli::drive</code>, SQLite in
 memory, the realtime WebTransport leg self-signed on loopback) and the SFU
 (<code>Sfu::bind</code> on a specific loopback address, registered with the backend).
-<a href="struct.LoopbackStack.html#method.env" title="method hound_loopback::LoopbackStack::env"><code>LoopbackStack::env</code></a> then hands back a <code>hound-testkit</code> <a href="../hound_testkit/env/struct.Env.html" title="struct hound_testkit::env::Env"><code>Env</code></a>, so a
+<a href="struct.LoopbackStack.html#method.env" title="method hound_loopback::LoopbackStack::env"><code>LoopbackStack::env</code></a> then hands back a <code>hound-testkit</code> <a href="hound_testkit::Env"><code>Env</code></a>, so a
 scenario here is written in exactly the DSL the compose-stack suite uses —
 only the stack underneath differs.</p>
 <p>Loopback invariant: every service binds <code>127.0.0.1</code>, and the SFU advertises
@@ -11,8 +11,8 @@ only its bind address, so clients (whose endpoint binds the wildcard) are
 only ever told to dial loopback. Magic-link mail never leaves the process:
 the backend’s mail transport is a <a href="struct.MemoryInbox.html" title="struct hound_loopback::MemoryInbox"><code>MemoryInbox</code></a> the testkit reads codes
 from directly.</p>
-</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="inbox/index.html" title="mod hound_loopback::inbox">inbox</a><span title="Restricted Visibility">&nbsp;🔒</span> </dt><dd>The in-process mail sink: the backend’s <a href="../backend/api/mail/trait.Mailer.html" title="trait backend::api::mail::Mailer"><code>Mailer</code></a> on one side, the
-testkit’s <a href="../hound_testkit/auth/trait.Inbox.html" title="trait hound_testkit::auth::Inbox"><code>Inbox</code></a> on the other.</dd><dt><a class="mod" href="stack/index.html" title="mod hound_loopback::stack">stack</a><span title="Restricted Visibility">&nbsp;🔒</span> </dt><dd><a href="struct.LoopbackStack.html" title="struct hound_loopback::LoopbackStack"><code>LoopbackStack</code></a>: relay → backend → SFU, each started only once the one
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="inbox/index.html" title="mod hound_loopback::inbox">inbox</a><span title="Restricted Visibility">&nbsp;🔒</span> </dt><dd>The in-process mail sink: the backend’s [<code>Mailer</code>] on one side, the
+testkit’s [<code>Inbox</code>] on the other.</dd><dt><a class="mod" href="stack/index.html" title="mod hound_loopback::stack">stack</a><span title="Restricted Visibility">&nbsp;🔒</span> </dt><dd><a href="struct.LoopbackStack.html" title="struct hound_loopback::LoopbackStack"><code>LoopbackStack</code></a>: relay → backend → SFU, each started only once the one
 before it can serve, so a scenario begins against a stack whose SFU is
 already routable.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.LoopbackStack.html" title="struct hound_loopback::LoopbackStack">Loopback<wbr>Stack</a></dt><dd>A running relay + backend + SFU. Dropping it tears all three down
 abruptly; <a href="struct.LoopbackStack.html#method.shutdown" title="method hound_loopback::LoopbackStack::shutdown"><code>LoopbackStack::shutdown</code></a> closes connections first.</dd><dt><a class="struct" href="struct.MemoryInbox.html" title="struct hound_loopback::MemoryInbox">Memory<wbr>Inbox</a></dt><dd>Every message the backend sent, in send order. Unbounded: a test sends a
